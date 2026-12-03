@@ -121,7 +121,11 @@ class MCPServerService:
 
         async def operation():
             # Check protection before disturbing the internal live session.
-            self._editable(await self.get(server_id))
+            previous = await self.get(server_id)
+            self._editable(previous)
+            if (data.url is not None and data.url != previous.url and previous.credential_ref
+                    and "bearer_token" not in data.model_fields_set):
+                raise MCPServerConflict("Changing an authenticated endpoint requires replacing or clearing its token")
             async with self.manager.edit_registration(server_id) if self.manager is not None else nullcontext():
                 new_ref = None
                 token_change = "bearer_token" in data.model_fields_set

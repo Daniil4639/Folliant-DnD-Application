@@ -5,9 +5,9 @@ from mcp.types import ToolAnnotations
 from mcp.server.mcpserver.exceptions import ToolError
 from sqlalchemy.exc import SQLAlchemyError
 from backend.app.db import session as database
-from backend.app.services.chat import ChatService
-from backend.app.services.conversation_summary import SummaryService
-from backend.app.services.chat_context import ContextBuilder
+from backend.app.services.chat.chat import ChatService
+from backend.app.services.chat.conversation_summary import SummaryService
+from backend.app.services.chat.chat_context import ContextBuilder
 from backend.app.llm.schemas import ProviderError
 
 

@@ -5,7 +5,7 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.responses import StreamingResponse, Response
 from backend.app.dto.chat import ChatSettings, SendMessage, ToolDecision
 from backend.app.mcp_adapter.security import local_request_allowed
-from backend.app.services.chat import ACTIVE
+from backend.app.services.chat.chat import ACTIVE
 
 
 def services(request: Request):

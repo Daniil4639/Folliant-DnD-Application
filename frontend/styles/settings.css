@@ -3,12 +3,20 @@
     position: relative;
     padding: 0 8px 26px;
     scroll-padding-top: 74px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #B79D73 #E8D9B8;
+    overscroll-behavior: contain;
 }
 
 .settings-page .settings-card {
     width: 100%;
     margin-inline: auto;
     box-shadow: 5px 5px 10px rgb(92 65 42 / .08);
+}
+
+.settings-page .settings-card + .settings-card {
+    margin-top: 20px;
 }
 
 .settings-shortcuts {
@@ -352,18 +360,6 @@
 .series-card > span:nth-child(2) {
     min-width: 0;
     overflow-wrap: anywhere;
-}
-
-.series-card .agenda-icon {
-    flex-shrink: 0;
-}
-
-.series-card strong {
-    line-height: 1.4;
-}
-
-.series-card small {
-    line-height: 1.7;
 }
 
 .series-arrow {

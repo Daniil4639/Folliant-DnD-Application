@@ -1,5 +1,5 @@
-from .calendar import calendarService
-from .recurrence import generate_occurrences
+from .calendar.calendar import calendarService
+from .calendar.recurrence import generate_occurrences
 
 
 __all__ = [

@@ -12,9 +12,9 @@ from backend.app.db.session import make_engine
 from backend.app.db.base import Base
 from backend.app.models import User, LLMProviderRecord
 from backend.app.dto.chat import ChatSettings, SendMessage
-from backend.app.services.chat import ChatService
-from backend.app.services.chat_context import ContextBuilder
-from backend.app.services.chat_generation import GenerationManager
+from backend.app.services.chat.chat import ChatService
+from backend.app.services.chat.chat_context import ContextBuilder
+from backend.app.services.chat.chat_generation import GenerationManager
 from backend.app.llm.schemas import StreamEvent, ModelResponse, Message, ProviderError
 
 

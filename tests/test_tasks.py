@@ -16,7 +16,7 @@ from backend.app.db.session import make_engine
 from backend.app.main import create_app
 from backend.app.models.event_series import EventSeries
 from backend.app.dto.tasks import TaskCreate, TaskMove
-from backend.app.services.tasks import taskService
+from backend.app.services.tasks import taskService, InvalidTaskData
 
 
 class TasksAPI(unittest.IsolatedAsyncioTestCase):
@@ -149,6 +149,12 @@ class TasksAPI(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(response.status_code,404,response.text)
         for params in [{"date_from":"2026-11-01","date_to":"2026-10-01"},{"limit":501},{"offset":-1},{"status":"bad"}]:
             self.assertEqual((await self.client.get("/api/tasks",params=params)).status_code,422)
+
+    async def test_service_rejects_invalid_filter_values(self):
+        async with self.factory() as session:
+            for filters in ({"status": "UNKNOWN"}, {"priority": "Urgent"}):
+                with self.subTest(filters=filters), self.assertRaises(InvalidTaskData):
+                    await taskService.list(session, **filters)
 
 
     async def test_failed_reorder_rolls_back(self):

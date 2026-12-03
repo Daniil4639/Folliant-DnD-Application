@@ -13,21 +13,21 @@
     <link rel="stylesheet" href="../styles/settings.css">
     <link rel="stylesheet" href="../styles/chat.css">
     <link rel="stylesheet" href="../styles/agent.css">
-    <script defer src="../scripts/timezone.js"></script>
-    <script defer src="../scripts/profile.js"></script>
-    <script defer src="../scripts/calendar-core.js"></script>
-    <script defer src="../scripts/icons.js"></script>
-    <script defer src="../scripts/api.js"></script>
-    <script defer src="../scripts/dialogs.js"></script>
-    <script defer src="../scripts/tasks-api.js"></script>
-    <script defer src="../scripts/task-dialog.js"></script>
-    <script defer src="../scripts/tasks.js"></script>
-    <script defer src="../scripts/mcp-api.js"></script>
-    <script defer src="../scripts/mcp-settings.js"></script>
-    <script defer src="../scripts/llm-api.js"></script>
-    <script defer src="../scripts/llm-settings.js"></script>
+    <script defer src="../scripts/shared/timezone.js"></script>
+    <script defer src="../scripts/shared/profile.js"></script>
+    <script defer src="../scripts/calendar/calendar-core.js"></script>
+    <script defer src="../scripts/shared/icons.js"></script>
+    <script defer src="../scripts/calendar/api.js"></script>
+    <script defer src="../scripts/calendar/dialogs.js"></script>
+    <script defer src="../scripts/tasks/tasks-api.js"></script>
+    <script defer src="../scripts/tasks/task-dialog.js"></script>
+    <script defer src="../scripts/tasks/tasks.js"></script>
+    <script defer src="../scripts/settings/mcp-api.js"></script>
+    <script defer src="../scripts/settings/mcp-settings.js"></script>
+    <script defer src="../scripts/settings/llm-api.js"></script>
+    <script defer src="../scripts/settings/llm-settings.js"></script>
     <script defer src="../scripts/app.js"></script>
-    <script defer src="../scripts/chat.js"></script>
+    <script defer src="../scripts/chat/chat.js"></script>
 </head>
 <body class="journal-collapsed">
 <a class="skip-link" href="#workspace">Перейти к расписанию</a>
@@ -139,7 +139,10 @@
                 </div>
                 <p class="chat-sidebar-note"><span data-icon="leaf"></span>Место для мыслей и открытий</p></aside>
             <div class="chat-main">
-                <div class="chat-mascot-space" aria-hidden="true"></div>
+                <div class="chat-scene" aria-hidden="true">
+                    <div class="chat-mascot-space"></div>
+                    <img class="chat-mascot-character" src="../resources/Construct.png" alt="">
+                </div>
                 <div class="chat-paper">
                     <div class="chat-toolbar">
                         <div><h2 id="chat-title">Ваш собеседник</h2><small id="chat-model"></small></div>

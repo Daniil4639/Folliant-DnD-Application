@@ -5,7 +5,7 @@ from backend.app.utils.time import utc_now
 
 
 class Conversation(Base):
-    mcp_servers = Column(JSON, nullable=False, default=list)
+    mcp_servers = Column(JSON, nullable=False, default=list, server_default="[]")
     __tablename__ = "conversations"
     id = Column(String(32), primary_key=True)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False, default=1)

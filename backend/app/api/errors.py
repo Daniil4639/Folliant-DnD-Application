@@ -44,10 +44,12 @@ async def llm_error(_, exc):
 
 
 async def safe_validation(request, exc):
-    if request.url.path.startswith("/api/llm/"):
+    if request.url.path.startswith(("/api/llm/", "/api/mcp/servers")):
         # FastAPI normally echoes invalid input, including passwords inside a model-level error.
+        message = ("Invalid provider setting" if request.url.path.startswith("/api/llm/")
+                   else "Invalid MCP connection setting")
         return JSONResponse(status_code=422, content={"detail": [
-            {"loc": list(error["loc"]), "type": error["type"], "msg": "Invalid provider setting"}
+            {"loc": list(error["loc"]), "type": error["type"], "msg": message}
             for error in exc.errors()]})
     return await request_validation_exception_handler(request, exc)
 

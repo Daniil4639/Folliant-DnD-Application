@@ -5,7 +5,7 @@ from backend.app.dto.calendar_editing import Version
 from backend.app.dto.recurrence_editing import RecurrenceChange, SeriesSplit, RecurrenceResult, RecurrencePreview, \
     UserTimeContext
 from backend.app.mcp_adapter.mutations import mutation_session
-from backend.app.services import recurrence_editing
+from backend.app.services.calendar import recurrence_editing
 from backend.app.services.user_service import get_time_context
 
 

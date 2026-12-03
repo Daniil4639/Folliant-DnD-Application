@@ -9,7 +9,7 @@ from backend.app.db import get_db
 from backend.app.db.session import write_transaction
 from backend.app.dto.events import EventCreate, EventResponse
 from backend.app.dto.tasks import TaskCreate, TaskPatch, TaskMove, TaskResponse, TaskStatus
-from backend.app.services.calendar import calendarService
+from backend.app.services.calendar.calendar import calendarService
 from backend.app.services.errors import CalendarError
 from backend.app.services.tasks import taskService, InvalidTaskData, TaskNotFound
 

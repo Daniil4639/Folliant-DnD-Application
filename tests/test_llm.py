@@ -292,6 +292,18 @@ class MemoryCredentials:
     async def delete(self, reference): del self.values[reference]
 
 
+class ProviderPatchValidationTests(unittest.TestCase):
+    def test_patch_reuses_create_field_validation(self):
+        self.assertEqual(ProviderPatch(name="  Renamed  ").name, "Renamed")
+        self.assertEqual(ProviderPatch(base_url="http://localhost:11434/").base_url,
+                         "http://localhost:11434")
+        for values in ({"name": "  "}, {"base_url": "https://user:secret@example.com"},
+                       {"base_url": "http://localhost:11434?token=secret"}, {"timeout": None}, {}):
+            with self.subTest(values=values), self.assertRaises(ValidationError):
+                ProviderPatch(**values)
+        self.assertEqual(ProviderPatch(api_key=None).model_fields_set, {"api_key"})
+
+
 class ProviderSettingsTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.temp = tempfile.TemporaryDirectory()

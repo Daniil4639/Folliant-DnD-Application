@@ -4,7 +4,7 @@ from uuid import UUID
 from mcp.types import ToolAnnotations
 from backend.app.dto.calendar_editing import EventEdit, OccurrenceEdit, Version, ScheduleDetails, ScheduleEditResult
 from backend.app.mcp_adapter.mutations import mutation_session
-from backend.app.services.calendar_editing import calendarEditingService
+from backend.app.services.calendar.calendar_editing import calendarEditingService
 
 
 def register_calendar_editing(server):

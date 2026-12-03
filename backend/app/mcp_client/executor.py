@@ -62,6 +62,12 @@ class ToolExecutor:
             return ExecutionResult(tool_id=tool_id, status="permission_denied",
                                    error={"code": "permission_denied", "message": "Tool call denied by policy"})
 
+        # Authorization may await user input while a server is edited or removed.
+        # Never send arguments using a tool definition that is no longer current.
+        if self.registry.get(tool_id) != tool:
+            return ExecutionResult(tool_id=tool_id, status="unavailable",
+                                   error={"code": "unavailable", "message": "Tool changed; refresh and approve again"})
+
         try:
             result = await self.manager.call_tool(tool.server_id, tool.name, arguments)
             return ExecutionResult(tool_id=tool_id, status="tool_error" if result.is_error else "success",

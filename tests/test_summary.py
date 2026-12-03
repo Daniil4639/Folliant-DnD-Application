@@ -5,11 +5,11 @@ from uuid import uuid4
 from sqlalchemy import select
 from mcp.server import MCPServer
 from backend.app.models.chat import ChatMessage, Conversation, ConversationSummary
-from backend.app.services.conversation_summary import SummaryService
-from backend.app.services.chat_generation import GenerationManager
+from backend.app.services.chat.conversation_summary import SummaryService
+from backend.app.services.chat.chat_generation import GenerationManager
 from backend.app.dto.chat import SendMessage
 from backend.app.llm.schemas import Message, ModelResponse, ProviderError
-from backend.app.services.chat_context import TokenCounter, record_input_usage
+from backend.app.services.chat.chat_context import TokenCounter, record_input_usage
 from backend.app.mcp_adapter.chat_reading import register_chat_tools
 
 

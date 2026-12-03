@@ -17,7 +17,7 @@ import test_mcp
 from backend.app.dto.calendar_editing import EventDetails, ExceptionDetails
 from backend.app.dto.events import RecurrenceRuleCreate
 from backend.app.dto.recurrence_editing import RecurrenceChange, SeriesSplit
-from backend.app.services.recurrence_editing import plan_change, originals
+from backend.app.services.calendar.recurrence_editing import plan_change, originals
 from backend.app.services.errors import InvalidCalendarData, CalendarConflict
 
 
@@ -160,7 +160,7 @@ class RecurrenceMCP(unittest.IsolatedAsyncioTestCase):
             await self.assert_connections_returned(engine)
 
     async def test_explicit_discard_shift_and_transaction_rollback(self):
-        from backend.app.services import recurrence_editing
+        from backend.app.services.calendar import recurrence_editing
         async with self.running() as (_, _, rest, base):
             eid = await self.create(rest)
             await rest.post(f"/api/events/{eid}/occurrences/2026-10-27T08:00:00Z/cancel")

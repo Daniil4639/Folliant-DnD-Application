@@ -1,4 +1,4 @@
-from pydantic import Field, SecretStr, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from backend.app.llm.schemas import Schema, ProviderConfig
 
 
@@ -14,12 +14,20 @@ class ProviderPatch(Schema):
     connect_timeout: float | None = Field(default=None, gt=0, le=120, allow_inf_nan=False)
     api_key: SecretStr | None = Field(default=None, repr=False, exclude=True)
 
+    @field_validator("name")
+    @classmethod
+    def valid_name(cls, value):
+        return ProviderConfig.nonblank(value) if value is not None else value
+
+    @field_validator("base_url")
+    @classmethod
+    def valid_url(cls, value):
+        return ProviderConfig.valid_url(value) if value is not None else value
+
     @model_validator(mode="after")
     def valid(self):
         if not self.model_fields_set or any(getattr(self, key) is None for key in self.model_fields_set - {"api_key"}):
             raise ValueError("Provide non-null fields; only api_key can be cleared")
-        ProviderConfig(id="validation", kind="ollama", name=self.name or "Validation",
-                       base_url=self.base_url or "http://localhost:11434")
         return self
 
 

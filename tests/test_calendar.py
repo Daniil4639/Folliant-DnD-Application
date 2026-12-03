@@ -25,8 +25,8 @@ from backend.app.db.session import make_engine, write_transaction, engine
 from backend.app.main import create_app
 from backend.app.models import EventSeries, RecurrenceRule, EventException
 from backend.app.dto.events import RecurrenceRuleCreate
-from backend.app.services.calendar import calendarService
-from backend.app.services.recurrence import generate_occurrences
+from backend.app.services.calendar.calendar import calendarService
+from backend.app.services.calendar.recurrence import generate_occurrences
 from backend.app.services.errors import InvalidCalendarData, CalendarNotFound
 
 
@@ -114,6 +114,18 @@ class CalendarAPI(unittest.IsolatedAsyncioTestCase):
                 response = await self.client.post("/api/events", json={**PAYLOAD, **change})
                 self.assertEqual(response.status_code, 422, response.text)
         self.assertEqual((await self.client.get("/api/events")).json(), [])
+
+    async def test_recurrence_anchor_matches_rule_on_create_and_timing_patch(self):
+        incompatible = {"frequency": "weekly", "by_weekday": ["MO"]}
+        response = await self.client.post("/api/events", json={**PAYLOAD, "recurrence_rule": incompatible})
+        self.assertEqual(response.status_code, 422, response.text)
+        event = await self.create(recurrence_rule={"frequency": "daily", "count": 3})
+        response = await self.client.patch("/api/events/" + event["id"],
+                                           json={"recurrence_rule": incompatible})
+        self.assertEqual(response.status_code, 422, response.text)
+        self.assertEqual((await self.client.get("/api/events/" + event["id"])).json()["recurrence_rule"]["frequency"],
+                         "daily")
+        self.assertEqual(len(await self.schedule("2026-10-22T00:00:00Z", "2026-10-25T00:00:00Z")), 3)
 
     async def test_invalid_queries_and_health(self):
         for start, end in [

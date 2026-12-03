@@ -1,10 +1,11 @@
 import asyncio
+import json
 import unittest
 import test_chat
 from contextlib import asynccontextmanager
-from backend.app.services.agent_runner import AgentRunner
-from backend.app.services.agent_store import AgentStore
-from backend.app.services.chat_generation import GenerationManager
+from backend.app.services.chat.agent_runner import AgentRunner, bounded
+from backend.app.services.chat.agent_store import AgentStore
+from backend.app.services.chat.chat_generation import GenerationManager
 from backend.app.llm.schemas import Message, ToolCall, StreamEvent, ModelResponse
 from backend.app.mcp_client.models import RegisteredTool, ExecutionResult, RuntimeFailure
 from backend.app.dto.chat import SendMessage
@@ -55,6 +56,13 @@ class Model:
                                  message=Message(role="assistant", text="" if calls else "Done", tool_calls=calls),
                                  finish_reason="tool_calls" if calls else "stop")
         yield StreamEvent(type="completed", response=response)
+
+
+class BoundedResultTests(unittest.TestCase):
+    def test_truncated_result_respects_byte_limit_with_escaping(self):
+        result = bounded({"text": ('\\"\nПривет' * 300)}, 512)
+        self.assertLessEqual(len(result.encode("utf-8")), 512)
+        self.assertTrue(json.loads(result)["truncated"])
 
 
 class AgentTests(unittest.IsolatedAsyncioTestCase):
@@ -166,3 +174,28 @@ class AgentTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.mcp.calls, 1)
         self.assertEqual((await self.store.list(run["id"]))[0]["status"], "unknown")
         self.assertEqual((await self.manager.snapshot(run["id"]))["status"], "failed")
+
+    async def test_invalid_and_unknown_calls_are_audited_without_execution(self):
+        await self.setup_agent()
+        requests = []
+
+        async def stream(request):
+            requests.append(request.model_copy(deep=True))
+            calls = ([ToolCall(id="bad_args", name=request.tools[0].name, arguments_json="[]"),
+                      ToolCall(id="missing", name="unlisted_tool", arguments_json="{}")]
+                     if len(requests) == 1 else [])
+            response = ModelResponse(provider_id="local", model="test",
+                                     message=Message(role="assistant", text="Done" if not calls else "",
+                                                     tool_calls=calls),
+                                     finish_reason="tool_calls" if calls else "stop")
+            yield StreamEvent(type="completed", response=response)
+
+        self.model.stream = stream
+        run, task = await self.start()
+        await task
+        self.assertEqual(self.mcp.calls, 0)
+        self.assertEqual((await self.manager.snapshot(run["id"]))["status"], "completed")
+        self.assertEqual([row["status"] for row in await self.store.list(run["id"])], ["failed", "failed"])
+        tool_results = [message.text for message in requests[-1].messages if message.role == "tool"]
+        self.assertTrue(any("invalid_arguments" in text for text in tool_results))
+        self.assertTrue(any("unknown_tool" in text for text in tool_results))

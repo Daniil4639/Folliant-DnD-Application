@@ -8,7 +8,7 @@ import sys
 import unittest
 from unittest.mock import patch
 
-from mcp.types import CallToolResult, TextContent, ImageContent
+from mcp.types import CallToolResult, TextContent, ImageContent, Tool
 from mcp.types import CONNECTION_CLOSED
 from mcp.shared.exceptions import MCPError
 from pydantic import ValidationError
@@ -210,6 +210,15 @@ class ClientIntegration(unittest.IsolatedAsyncioTestCase):
 
                 result = await ToolExecutor(manager, authorize=deny).execute("test.rich", {})
                 self.assertEqual(result.status, "permission_denied")
+
+                async def change_definition(tool, arguments):
+                    manager.registry.replace("test", [Tool(name="rich", description="Changed",
+                                                           input_schema={"type": "object"})])
+                    return True
+
+                result = await ToolExecutor(manager, authorize=change_definition).execute("test.rich", {})
+                self.assertEqual(result.status, "unavailable")
+                self.assertIn("changed", result.error["message"].lower())
             finally:
                 await manager.aclose()
 

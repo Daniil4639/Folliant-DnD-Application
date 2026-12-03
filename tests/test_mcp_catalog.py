@@ -16,7 +16,7 @@ from backend.app.db.base import Base
 from backend.app.db.session import make_engine
 from backend.app.dto.mcp_servers import MCPServerCreate, MCPServerPatch
 from backend.app.mcp_client.manager import MCPClientManager
-from backend.app.services.mcp_servers import MCPServerService, InternalMCPServer
+from backend.app.services.mcp_servers import MCPServerService, MCPServerConflict, InternalMCPServer
 from backend.app.models.mcp_server import MCPServerRecord
 import test_mcp
 
@@ -64,6 +64,10 @@ class CatalogIntegration(unittest.IsolatedAsyncioTestCase):
                            {"url": "file:///tmp/mcp"}, {"url": "http://user:secret@localhost/mcp"},
                            {"url": "http://localhost/mcp?token=secret"}, {"connect_timeout": -1}):
                 self.assertEqual((await rest.patch(PREFIX + "/notes", json=change)).status_code, 422, change)
+            secret = "private-token-that-must-not-appear"
+            invalid = await rest.patch(PREFIX + "/notes", json={"url": "file:///invalid", "bearer_token": secret})
+            self.assertEqual(invalid.status_code, 422)
+            self.assertNotIn(secret, invalid.text)
             self.assertEqual((await rest.post(PREFIX, json={**data, "id": "other", "is_internal": True})).status_code,
                              422)
             probe = await rest.post(PREFIX + "/notes/test")
@@ -174,10 +178,20 @@ class CatalogPersistence(unittest.IsolatedAsyncioTestCase):
                     self.assertNotIn("secret-value", str(row.__dict__))
                 changed = await service.update("secured", MCPServerPatch(name="Renamed"))
                 self.assertEqual(changed.credential_ref, ref)
+                with self.assertRaises(MCPServerConflict):
+                    await service.update("secured", MCPServerPatch(url="http://different.example/mcp"))
+                self.assertEqual((await service.get("secured")).url, "http://localhost/mcp")
+                replaced = await service.update("secured", MCPServerPatch(
+                    url="http://different.example/mcp", bearer_token="new-secret"))
+                self.assertEqual(replaced.url, "http://different.example/mcp")
+                self.assertTrue(replaced.has_token)
+                self.assertNotEqual(replaced.credential_ref, ref)
                 cleared = await service.update("secured", MCPServerPatch(bearer_token=None))
                 self.assertFalse(cleared.has_token)
                 self.assertIsNone(cleared.credential_ref)
-                service.credentials.delete.assert_awaited_once_with(ref)
+                self.assertEqual(service.credentials.delete.await_count, 2)
+                service.credentials.delete.assert_any_await(ref)
+                service.credentials.delete.assert_any_await(replaced.credential_ref)
             finally:
                 await service.aclose()
                 await manager.aclose()

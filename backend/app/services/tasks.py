@@ -34,10 +34,18 @@ class TaskService:
 
         query = select(Task)
         if status is not None:
-            query = query.where(Task.status == TaskStatus(status).value)
+            try:
+                status = TaskStatus(status)
+            except ValueError as exc:
+                raise InvalidTaskData("Некорректный статус задачи") from exc
+            query = query.where(Task.status == status.value)
 
         if priority is not None:
-            query = query.where(Task.priority == TaskPriority(priority).value)
+            try:
+                priority = TaskPriority(priority)
+            except ValueError as exc:
+                raise InvalidTaskData("Некорректный приоритет задачи") from exc
+            query = query.where(Task.priority == priority.value)
 
         for column, value in ((Task.scheduled_date, scheduled_date), (Task.due_date, due_date)):
             if value is not None:

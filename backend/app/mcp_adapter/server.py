@@ -18,7 +18,7 @@ from backend.app.mcp_adapter.chat_reading import register_chat_tools
 from backend.app.dto.tasks import TaskStatus, TaskPriority
 from backend.app.dto.schedule import ScheduleOccurrenceResponse
 from backend.app.services.tasks import taskService, InvalidTaskData
-from backend.app.services.calendar import calendarService
+from backend.app.services.calendar.calendar import calendarService
 from backend.app.services.errors import InvalidCalendarData
 
 

@@ -216,7 +216,7 @@ class MCPIntegration(unittest.IsolatedAsyncioTestCase):
             await self.assert_connections_returned(engine)
 
     async def test_schedule_create_and_rollback(self):
-        from backend.app.services.calendar import calendarService
+        from backend.app.services.calendar.calendar import calendarService
         async with self.running() as (_, engine, rest, base):
             data = {"title": "Meeting", "start_at": "2026-10-26T09:00:00+03:00",
                     "finish_at": "2026-10-26T10:00:00+03:00", "timezone": "Europe/Moscow"}
@@ -365,7 +365,7 @@ class MCPIntegration(unittest.IsolatedAsyncioTestCase):
                 self.assertIn("VERSION_CONFLICT", str(stale))
 
     async def test_calendar_edit_concurrent_version_and_rollback(self):
-        from backend.app.services.calendar import calendarService
+        from backend.app.services.calendar.calendar import calendarService
         async with self.running() as (_, engine, rest, base):
             event_id = await self.calendar_fixture(rest)
             async with Client(base + "/mcp") as client:

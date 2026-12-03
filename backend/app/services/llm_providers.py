@@ -15,7 +15,9 @@ class LLMProviderService:
     """Settings persistence and short-lived adapter leases; no chat or MCP dependency."""
 
     def __init__(self, session_factory, credentials=None, factory=create_provider):
-        self.sessions, self.credentials, self.factory = session_factory, credentials or CredentialStore(), factory
+        self.sessions = session_factory
+        self.credentials = credentials if credentials is not None else CredentialStore()
+        self.factory = factory
         self._lock = asyncio.Lock()
         self._changes, self._users = set(), {}
         self._closing = False
@@ -23,8 +25,13 @@ class LLMProviderService:
 
     @staticmethod
     def _view(record):
-        return ProviderView(**{key: getattr(record, key) for key in ProviderView.model_fields if key != "has_api_key"},
-                            has_api_key=bool(record.secret_ref))
+        values = {key: getattr(record, key) for key in ProviderView.model_fields if key != "has_api_key"}
+        return ProviderView(**values, has_api_key=bool(record.secret_ref))
+
+    @staticmethod
+    def _config_values(record):
+        """Read public configuration; the credential reference stays in the store."""
+        return {key: getattr(record, key) for key in ProviderConfig.model_fields if key != "api_key"}
 
     @staticmethod
     async def _record(session, provider_id):
@@ -35,8 +42,8 @@ class LLMProviderService:
 
     async def read_all(self):
         async with self.sessions() as session:
-            return [self._view(record) for record in
-                    (await session.scalars(select(LLMProviderRecord).order_by(LLMProviderRecord.name))).all()]
+            records = (await session.scalars(select(LLMProviderRecord).order_by(LLMProviderRecord.name))).all()
+            return [self._view(record) for record in records]
 
     async def get(self, provider_id):
         async with self.sessions() as session:
@@ -53,10 +60,10 @@ class LLMProviderService:
         task = asyncio.create_task(run())
         self._changes.add(task)
 
-        def done(t):
-            self._changes.discard(t)
-            if not t.cancelled():
-                t.exception()
+        def done(completed):
+            self._changes.discard(completed)
+            if not completed.cancelled():
+                completed.exception()
 
         task.add_done_callback(done)
         return await asyncio.shield(task)
@@ -75,21 +82,16 @@ class LLMProviderService:
                 async with self.sessions() as session:
                     old = await self._record(session, provider_id)
                     old_ref = old.secret_ref
-                    values = {key: getattr(old, key) for key in ProviderConfig.model_fields if key != "api_key"}
-                if data.base_url is not None and data.base_url.rstrip("/") != values[
-                    "base_url"] and old_ref and "api_key" not in data.model_fields_set:
+                    values = self._config_values(old)
+                endpoint_changed = data.base_url is not None and data.base_url != values["base_url"]
+                if endpoint_changed and old_ref and "api_key" not in data.model_fields_set:
                     raise ProviderError("invalid_request",
                                         "Changing an authenticated endpoint requires replacing or clearing its key")
                 values.update(data.model_dump(exclude_unset=True))
             else:
                 values = data.model_dump()
             config = ProviderConfig.model_validate(values)
-            replace_key = provider_id is None or "api_key" in data.model_fields_set
-            new_ref = old_ref
-            if replace_key:
-                new_ref = uuid4().hex if data.api_key and data.api_key.get_secret_value() else None
-                if new_ref:
-                    await self.credentials.set(new_ref, data.api_key.get_secret_value())
+            new_ref = await self._credential_for_save(data, provider_id, old_ref)
             try:
                 async with self.sessions() as session:
                     async with write_transaction(session, lock_model=LLMProviderRecord):
@@ -115,6 +117,16 @@ class LLMProviderService:
 
         return await self._change(operation)
 
+    async def _credential_for_save(self, data, provider_id, old_ref):
+        if provider_id is not None and "api_key" not in data.model_fields_set:
+            return old_ref
+        secret = data.api_key.get_secret_value() if data.api_key else None
+        if not secret:
+            return None
+        reference = uuid4().hex
+        await self.credentials.set(reference, secret)
+        return reference
+
     async def delete(self, provider_id):
         async def operation():
             async with self.sessions() as session:
@@ -130,8 +142,10 @@ class LLMProviderService:
     async def active(self):
         async with self.sessions() as session:
             record = await session.get(LLMSelectionRecord, 1)
-            return ModelSelection(
-                **{key: getattr(record, key) for key in ModelSelection.model_fields}) if record else None
+            if record is None:
+                return None
+            values = {key: getattr(record, key) for key in ModelSelection.model_fields}
+            return ModelSelection(**values)
 
     async def select(self, selection):
         async def operation():
@@ -168,7 +182,7 @@ class LLMProviderService:
             async with self._lock:
                 async with self.sessions() as session:
                     record = await self._record(session, provider_id)
-                    values = {key: getattr(record, key) for key in ProviderConfig.model_fields if key != "api_key"}
+                    values = self._config_values(record)
                     reference = record.secret_ref
                 key = await self.credentials.get(reference) if reference else None
                 if reference and not key:
