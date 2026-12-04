@@ -15,12 +15,35 @@ class AgentStore:
     async def create(self, run_id, call_id, tool, arguments, approval):
         async with self.sessions() as s:
             async with write_transaction(s, lock_model=GenerationRun):
+                existing = await s.scalar(select(ToolExecution).where(
+                    ToolExecution.run_id == run_id, ToolExecution.call_id == call_id))
+                if existing is not None:
+                    if (existing.server_id, existing.tool_name, existing.arguments) != (
+                            tool.server_id, tool.name, arguments):
+                        raise ProviderError("conflict", "Сохранённый вызов инструмента изменился")
+                    return view(existing)
                 row = ToolExecution(id=uuid4().hex, run_id=run_id, call_id=call_id,
                                     server_id=tool.server_id, tool_name=tool.name, arguments=arguments,
                                     status="waiting_approval" if approval else "approved")
                 s.add(row)
                 await s.flush()
                 return view(row)
+
+    async def by_call(self, run_id, call_id):
+        async with self.sessions() as s:
+            row = await s.scalar(select(ToolExecution).where(
+                ToolExecution.run_id == run_id, ToolExecution.call_id == call_id))
+            return view(row) if row is not None else None
+
+    async def cancel_waiting(self, run_id):
+        async with self.sessions() as s:
+            async with write_transaction(s, lock_model=GenerationRun):
+                rows = (await s.scalars(select(ToolExecution).where(
+                    ToolExecution.run_id == run_id,
+                    ToolExecution.status.in_(("waiting_approval", "approved"))))).all()
+                for row in rows:
+                    row.status = "cancelled"
+                    row.finished_at = utc_now()
 
     async def get(self, id):
         async with self.sessions() as s:

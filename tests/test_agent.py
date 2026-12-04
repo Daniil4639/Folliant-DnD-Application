@@ -2,7 +2,9 @@ import asyncio
 import json
 import unittest
 import test_chat
+from pathlib import Path
 from contextlib import asynccontextmanager
+from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from backend.app.services.chat.agent_runner import AgentRunner, bounded
 from backend.app.services.chat.agent_store import AgentStore
 from backend.app.services.chat.chat_generation import GenerationManager
@@ -118,6 +120,29 @@ class AgentTests(unittest.IsolatedAsyncioTestCase):
         await self.store.decision(run["id"], row["id"], True)
         await task
         self.assertEqual(self.mcp.calls, 1)
+
+    async def test_checkpoint_resumes_approval_after_restart(self):
+        await self.setup_agent(read=False)
+        path = Path(self.tmp.name) / "graph.db"
+        async with AsyncSqliteSaver.from_conn_string(str(path)) as checkpointer:
+            self.agent.checkpointer = checkpointer
+            run, _ = await self.start()
+            row = await self.waiting(run)
+            self.assertEqual((await self.manager.snapshot(run["id"]))["phase"], "waiting_approval")
+            await self.manager.aclose()
+            self.assertEqual((await self.service.snapshot(run["id"]))["status"], "running")
+            resumed_agent = AgentRunner(self.mcp, self.mcp, self.store, self.builder,
+                                        trusted_read_servers={"folliant"}, checkpointer=checkpointer)
+            resumed = GenerationManager(self.service, self.model, self.builder, resumed_agent)
+            try:
+                await resumed.recover()
+                self.assertIn(run["id"], resumed.tasks)
+                await self.store.decision(run["id"], row["id"], True)
+                await resumed.tasks[run["id"]]
+                self.assertEqual(self.mcp.calls, 1)
+                self.assertEqual((await resumed.snapshot(run["id"]))["status"], "completed")
+            finally:
+                await resumed.aclose()
 
     async def test_denied(self):
         await self.setup_agent(read=False)

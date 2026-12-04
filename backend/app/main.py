@@ -1,5 +1,6 @@
 import asyncio
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, AsyncExitStack
+from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 import uvicorn
 from alembic.config import Config
 from alembic import command
@@ -71,7 +72,7 @@ async def lifespan(app):
         app.state.mcp_server, app.state.mcp_http = create_mcp()
         app.state.mcp_endpoint.app = app.state.mcp_http
 
-        async with app.state.mcp_http.router.lifespan_context(app.state.mcp_http):
+        async with app.state.mcp_http.router.lifespan_context(app.state.mcp_http), AsyncExitStack() as stack:
             manager = MCPClientManager()
             catalog = MCPServerService(database.async_session_fabric, manager)
 
@@ -85,12 +86,13 @@ async def lifespan(app):
             llm = LLMProviderService(database.async_session_fabric)
             app.state.llm_providers = llm
             chat = ChatService(database.async_session_fabric)
-            await chat.recover()
+            checkpointer = await stack.enter_async_context(
+                AsyncSqliteSaver.from_conn_string(str(settings.checkpoint_path)))
             builder = ContextBuilder(
                 "\n\n".join((settings.system_prompt, settings.behavior_prompt, settings.tool_prompt)))
             executor = ToolExecutor(manager)
             agent = AgentRunner(manager, executor, AgentStore(database.async_session_fabric), builder,
-                                settings.max_agent_steps, settings.trusted_read_servers)
+                                settings.max_agent_steps, settings.trusted_read_servers, checkpointer)
             summaries = SummaryService(chat, builder, settings.summary_threshold, settings.summary_keep_exchanges)
             generations = GenerationManager(chat, llm, builder, agent, summaries)
             app.state.chat_service = chat
@@ -102,12 +104,23 @@ async def lifespan(app):
 
             discovery = asyncio.create_task(discover_connections(manager, records, settings.port),
                                             name="mcp-initial-discovery")
+            async def recover_chat():
+                try:
+                    await discovery
+                    await generations.recover()
+                except asyncio.CancelledError:
+                    raise
+                except Exception:
+                    character_helper_logger.exception("Chat recovery failed")
+            recovery = asyncio.create_task(recover_chat(), name="chat-graph-recovery")
             app.state.mcp_discovery = discovery
 
             try:
                 yield
 
             finally:
+                recovery.cancel()
+                await asyncio.gather(recovery, return_exceptions=True)
                 discovery.cancel()
                 await asyncio.gather(discovery, return_exceptions=True)
                 await generations.aclose()

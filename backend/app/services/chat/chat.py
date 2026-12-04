@@ -121,11 +121,25 @@ class ChatService:
                 GenerationRun.started_at.desc()).limit(1))
             return view(run) if run else None
 
-    async def recover(self):
+    async def pending_runs(self):
+        async with self.sessions() as s:
+            rows = (await s.execute(select(GenerationRun, Conversation).join(
+                Conversation, Conversation.id == GenerationRun.conversation_id).where(
+                GenerationRun.status.in_(ACTIVE)))).all()
+            return [(view(run), {**view(conversation), "_context_prefix": 1}) for run, conversation in rows]
+
+    async def recover(self, preserve_ids=()):
+        preserve_ids = set(preserve_ids)
         async with self.sessions() as s:
             async with write_transaction(s, lock_model=Conversation):
                 runs = (await s.scalars(select(GenerationRun).where(GenerationRun.status.in_(ACTIVE)))).all()
                 for run in runs:
+                    if run.id in preserve_ids:
+                        for tool in (await s.scalars(select(ToolExecution).where(
+                                ToolExecution.run_id == run.id, ToolExecution.status == "running"))).all():
+                            tool.status = "unknown"
+                            tool.finished_at = utc_now()
+                        continue
                     for tool in (await s.scalars(select(ToolExecution).where(ToolExecution.run_id == run.id,
                                                                              ToolExecution.status.in_(
                                                                                      ("waiting_approval", "approved",

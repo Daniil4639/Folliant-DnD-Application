@@ -55,6 +55,8 @@ class Settings:
             url = url.set(database=path.resolve().as_posix())
 
         self.database_url = url.render_as_string(hide_password=False)
+        checkpoint_path = Path(os.getenv("FOLLIANT_CHECKPOINT_DB", str(PROJECT_ROOT / "folliant-checkpoints.db")))
+        self.checkpoint_path = checkpoint_path.resolve()
 
 
 settings = Settings()

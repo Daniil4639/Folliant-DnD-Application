@@ -4,9 +4,25 @@ import hashlib
 import json
 from contextlib import aclosing
 from types import SimpleNamespace
-from backend.app.llm.schemas import Message, ToolDefinition, ProviderError
+from typing import TypedDict
+from langgraph.graph import StateGraph, START, END
+from langgraph.checkpoint.memory import InMemorySaver
+from backend.app.llm.schemas import GenerationRequest, Message, ToolCall, ToolDefinition, ProviderError
 from backend.app.mcp_client.models import RuntimeFailure
 from backend.app.services.chat.chat_context import record_input_usage
+
+
+class RunState(TypedDict):
+    request: dict
+    transcript: list[dict]
+    protected: int
+    prefix: int
+    step: int
+    pending: list[dict]
+    tool_fingerprints: dict[str, str]
+    call_index: int
+    done: bool
+    text: str
 
 
 def bounded(value, limit=24000):
@@ -35,9 +51,10 @@ def bounded(value, limit=24000):
 
 
 class AgentRunner:
-    def __init__(self, manager, executor, store, builder, max_steps=8, trusted_read_servers=()):
+    def __init__(self, manager, executor, store, builder, max_steps=8, trusted_read_servers=(), checkpointer=None):
         self.manager, self.executor, self.store, self.builder = manager, executor, store, builder
         self.max_steps, self.trusted_read_servers = max_steps, set(trusted_read_servers)
+        self.checkpointer = checkpointer or InMemorySaver()
 
     def approval_required(self, tool):
         hints = tool.annotations or {}
@@ -85,6 +102,11 @@ class AgentRunner:
         return result
 
     async def _execute_call(self, run_id, call, tools, state):
+        existing = await self.store.by_call(run_id, call.id)
+        if existing and existing["status"] in ("completed", "failed", "denied") and existing["result"] is not None:
+            return existing["result"]
+        if existing and existing["status"] in ("running", "unknown", "interrupted", "cancelled"):
+            raise ProviderError("unknown_outcome", "Результат прежнего MCP-вызова неизвестен. Проверьте данные перед повтором.")
         tool = tools.get(call.name)
         if tool is None:
             return await self._reject_call(run_id, call, None, {"status": "unknown_tool"})
@@ -98,6 +120,10 @@ class AgentRunner:
 
         approval = self.approval_required(tool)
         row = await self.store.create(run_id, call.id, tool, args, approval)
+        if row["status"] in ("completed", "failed", "denied") and row["result"] is not None:
+            return row["result"]
+        if row["status"] in ("running", "unknown", "interrupted", "cancelled"):
+            raise ProviderError("unknown_outcome", "Результат прежнего MCP-вызова неизвестен. Проверьте данные перед повтором.")
         sent = False
         try:
             if approval:
@@ -128,9 +154,9 @@ class AgentRunner:
                                     "Результат MCP-операции неизвестен. Проверьте данные перед повтором.")
             return result
         except asyncio.CancelledError:
-            await self.store.finish(row["id"], "unknown" if sent else "cancelled",
-                                    {"message": "Operation may have reached the server; verify before retrying."}
-                                    if sent else None)
+            if sent:
+                await self.store.finish(row["id"], "unknown",
+                                        {"message": "Operation may have reached the server; verify before retrying."})
             raise
         except Exception:
             current = await self.store.get(row["id"])
@@ -138,18 +164,24 @@ class AgentRunner:
                 await self.store.finish(row["id"], "unknown" if sent else "failed")
             raise
 
-    async def run(self, run_id, settings, request, provider, state):
-        tools = await self.discover(settings.get("mcp_servers", []))
-        request.tools = [ToolDefinition(name=alias, description=t.description or "", parameters=t.input_schema) for
-                         alias, t in tools.items()]
-        state["tool_schema_bytes"] = len(
-            json.dumps([t.model_dump() for t in request.tools], ensure_ascii=False).encode())
-        transcript = []
-        protected = len(request.messages) - 1
-        for step in range(self.max_steps):
-            previous_text = state["text"]
-            protected = self.fit(request, protected, settings.get("_context_prefix", 1))
-            state["phase"] = "generating"
+    def _graph(self, run_id, settings, provider, progress):
+        async def generate(saved: RunState):
+            if saved["step"] >= self.max_steps:
+                raise ProviderError("step_limit", "Достигнут лимит шагов агента. Выполненные операции сохранены; автоматического повтора нет.")
+            request = GenerationRequest.model_validate(saved["request"])
+            tools = await self.discover(settings.get("mcp_servers", []))
+            if saved["step"] == 0:
+                request.tools = [ToolDefinition(name=alias, description=t.description or "", parameters=t.input_schema)
+                                 for alias, t in tools.items()]
+            fingerprints = {alias: hashlib.sha256(json.dumps(
+                tool.model_dump(mode="json"), sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+                            for alias, tool in tools.items() if any(item.name == alias for item in request.tools)}
+            progress["tool_schema_bytes"] = len(json.dumps(
+                [t.model_dump() for t in request.tools], ensure_ascii=False).encode())
+            previous_text = saved["text"]
+            progress["text"] = previous_text
+            protected = self.fit(request, saved["protected"], saved["prefix"])
+            progress["phase"] = "generating"
             await self.store.phase(run_id, "generating")
             response = None
 
@@ -158,44 +190,80 @@ class AgentRunner:
                 async with aclosing(provider.stream(request)) as stream:
                     async for event in stream:
                         if event.type == "text_delta":
-                            state["text"] += event.text or ""
+                            progress["text"] += event.text or ""
                         elif event.type == "completed":
                             response = event.response
 
             try:
                 await stream_once()
             except ProviderError as exc:
-                if exc.code != "unsupported" or step or not request.tools:
+                if exc.code != "unsupported" or saved["step"] or not request.tools:
                     raise
-                # No tools have executed: safe text-only fallback.
                 request.tools = []
-                tools = {}
-                state["text"] = ""
+                progress["text"] = previous_text
                 await stream_once()
             if response is None:
                 raise ProviderError("protocol_error", "Поток завершился без итогового ответа")
-            record_input_usage(state, response, request, self.builder.counter)
+            record_input_usage(progress, response, request, self.builder.counter)
             message = response.message
-            state["text"] = previous_text + message.text
+            progress["text"] = previous_text + message.text
             if message.tool_calls and response.finish_reason not in ("tool_calls", "stop"):
                 raise ProviderError("protocol_error", "Неполный ответ с вызовами инструментов: выполнение остановлено")
             if len(message.tool_calls) > 16:
                 raise ProviderError("invalid_request", "Слишком много вызовов за один шаг")
-            transcript.append(message)
+            transcript = [*saved["transcript"], message.model_dump(mode="json")]
             request.messages.append(message)
             if not message.tool_calls:
-                await self.store.transcript(run_id, transcript)
+                await self.store.transcript(run_id, [Message.model_validate(m) for m in transcript])
                 if response.finish_reason == "length":
-                    state["error"] = "Ответ достиг лимита токенов"
-                return
-            for call in message.tool_calls:
-                result = await self._execute_call(run_id, call, tools, state)
-                result_message = Message(role="tool", tool_call_id=call.id,
-                                         text=bounded(result, min(12000, max(512, (
-                                                     request.context_window_tokens - request.selection.max_output_tokens) // 4))))
-                request.messages.append(result_message)
-                transcript.append(result_message)
-            await self.store.transcript(run_id, transcript)
-            state["text"] += "\n\n" if state["text"] else ""
-        raise ProviderError("step_limit",
-                            "Достигнут лимит шагов агента. Выполненные операции сохранены; автоматического повтора нет.")
+                    progress["error"] = "Ответ достиг лимита токенов"
+            return {"request": request.model_dump(mode="json"), "transcript": transcript,
+                    "protected": protected, "step": saved["step"] + 1,
+                    "pending": [c.model_dump(mode="json") for c in message.tool_calls],
+                    "tool_fingerprints": fingerprints,
+                    "call_index": 0, "done": not message.tool_calls, "text": progress["text"]}
+
+        async def execute(saved: RunState):
+            call = ToolCall.model_validate(saved["pending"][saved["call_index"]])
+            tools = await self.discover(settings.get("mcp_servers", []))
+            tool = tools.get(call.name)
+            existing = await self.store.by_call(run_id, call.id)
+            if existing and existing["status"] in ("running", "unknown", "interrupted", "cancelled"):
+                raise ProviderError("unknown_outcome", "Результат прежнего MCP-вызова неизвестен. Проверьте данные перед повтором.")
+            if existing is None or existing["status"] not in ("completed", "failed", "denied"):
+                fingerprint = hashlib.sha256(json.dumps(
+                    tool.model_dump(mode="json"), sort_keys=True, ensure_ascii=False).encode()).hexdigest() if tool else None
+                if saved["tool_fingerprints"].get(call.name) != fingerprint and call.name in saved["tool_fingerprints"]:
+                    if existing:
+                        await self.store.finish(existing["id"], "failed", {"status": "tool_changed"})
+                    raise ProviderError("conflict", "Описание MCP-инструмента изменилось. Вызов не выполнен.")
+            result = await self._execute_call(run_id, call, tools, progress)
+            request = GenerationRequest.model_validate(saved["request"])
+            result_message = Message(role="tool", tool_call_id=call.id,
+                                     text=bounded(result, min(12000, max(512, (
+                                         request.context_window_tokens - request.selection.max_output_tokens) // 4))))
+            request.messages.append(result_message)
+            transcript = [*saved["transcript"], result_message.model_dump(mode="json")]
+            await self.store.transcript(run_id, [Message.model_validate(m) for m in transcript])
+            next_index = saved["call_index"] + 1
+            text = saved["text"] + ("\n\n" if next_index == len(saved["pending"]) and saved["text"] else "")
+            progress["text"] = text
+            return {"request": request.model_dump(mode="json"), "transcript": transcript,
+                    "call_index": next_index, "text": text}
+
+        graph = StateGraph(RunState)
+        graph.add_node("generate", generate)
+        graph.add_node("execute", execute)
+        graph.add_edge(START, "generate")
+        graph.add_conditional_edges("generate", lambda s: END if s["done"] else "execute")
+        graph.add_conditional_edges("execute", lambda s: "generate" if s["call_index"] == len(s["pending"]) else "execute")
+        return graph.compile(checkpointer=self.checkpointer)
+
+    async def run(self, run_id, settings, request, provider, state, resume=False):
+        graph = self._graph(run_id, settings, provider, state)
+        initial = None if resume else {"request": request.model_dump(mode="json"), "transcript": [],
+                                      "protected": len(request.messages) - 1,
+                                      "prefix": settings.get("_context_prefix", 1), "step": 0, "pending": [],
+                                      "tool_fingerprints": {}, "call_index": 0, "done": False, "text": ""}
+        result = await graph.ainvoke(initial, {"configurable": {"thread_id": run_id}}, durability="sync")
+        state["text"] = result["text"]

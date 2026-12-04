@@ -27,7 +27,7 @@ class GenerationManager:
                 self.tasks[run["id"]] = task
             return run
 
-    async def _generate(self, run, settings, messages):
+    async def _generate(self, run, settings, messages, resume=False):
         id = run["id"]
         state = self.progress[id]
         state["status"] = "running"
@@ -41,15 +41,16 @@ class GenerationManager:
 
         timer = None
         try:
-            await self.service.checkpoint(id, "", "running")
+            if not resume:
+                await self.service.checkpoint(id, "", "running")
             timer = asyncio.create_task(checkpoint_loop())
-            request = GenerationRequest(selection=ModelSelection(provider_id=settings["provider_id"],
+            request = None if resume else GenerationRequest(selection=ModelSelection(provider_id=settings["provider_id"],
                                                                  model=settings["model"],
                                                                  max_output_tokens=settings["max_output_tokens"]),
                                         messages=messages, context_window_tokens=settings["context_window_tokens"])
             async with self.providers.provider(settings["provider_id"]) as provider:
                 if self.agent:
-                    await self.agent.run(id, settings, request, provider, state)
+                    await self.agent.run(id, settings, request, provider, state, resume=resume)
                     await self._after_answer(run, provider, state)
                     state["status"] = "completed"
                     return
@@ -73,7 +74,7 @@ class GenerationManager:
                 await self._after_answer(run, provider, state)
             state["status"] = "completed"
         except asyncio.CancelledError:
-            state["status"] = "interrupted" if self.closing else "cancelled"
+            state["status"] = "running" if self.closing and self.agent else "interrupted" if self.closing else "cancelled"
         except Exception as exc:
             state["status"] = "failed"
             state["error"] = str(exc) if isinstance(exc, ProviderError) else "Не удалось завершить генерацию"
@@ -119,7 +120,30 @@ class GenerationManager:
                 await asyncio.sleep(0)
                 task.cancel()
                 await asyncio.gather(task, return_exceptions=True)
+                if self.agent:
+                    await self.agent.store.cancel_waiting(id)
         return await self.snapshot(id)
+
+    async def recover(self):
+        """Resume graph runs with a durable checkpoint; interrupt legacy or unstarted runs."""
+        if not self.agent:
+            await self.service.recover()
+            return
+        pending = await self.service.pending_runs()
+        recoverable = []
+        for run, settings in pending:
+            saved = await self.agent.checkpointer.aget_tuple(
+                {"configurable": {"thread_id": run["id"]}})
+            if saved is not None and settings.get("provider_id"):
+                recoverable.append((run, settings, saved))
+        await self.service.recover({run["id"] for run, _, _ in recoverable})
+        for run, settings, saved in recoverable:
+            values = saved.checkpoint.get("channel_values", {})
+            self.progress[run["id"]] = {"text": values.get("text", ""), "status": "running",
+                                        "error": None, "phase": run.get("phase")}
+            task = asyncio.create_task(self._generate(run, settings, None, resume=True),
+                                       name="chat-resume-" + run["id"])
+            self.tasks[run["id"]] = task
 
     async def aclose(self):
         async with self.lock:
