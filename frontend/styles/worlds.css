@@ -1,0 +1,121 @@
+.mode-switch {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    gap: 3px;
+    margin: 0 0 24px;
+    padding: 4px;
+    border: 1px solid #D7BD9040;
+    border-radius: 7px;
+    background: #211A1660;
+}
+.mode-switch button { flex: 1; min-width: 0; padding: 8px 3px; color: #E7D6B7; font-size: 11px; transition: background .2s, color .2s; }
+.mode-switch button[aria-pressed="true"] { background: #D7BD90; color: #4A392E; box-shadow: 0 2px 6px #160E0A55; }
+.world-nav { display: none !important; }
+.dnd-mode .navigation nav .nav-link:not(.world-nav) { display: none; }
+.dnd-mode .navigation nav .world-nav { display: flex !important; }
+.dnd-mode .journal { display: none; }
+.dnd-mode .app-shell { grid-template-columns: var(--nav-width) minmax(0, 1fr); }
+.nav-collapsed .mode-switch { flex-direction: column; }
+.nav-collapsed .mode-switch button { font-size: 9px; }
+
+.worlds-page {
+    height: 100%;
+    overflow-y: auto;
+    padding: 24px clamp(20px, 4vw, 64px) 60px;
+    scrollbar-width: thin;
+    scrollbar-color: #B79D73 #E8D9B8;
+}
+.worlds-hero {
+    position: relative;
+    overflow: hidden;
+    min-height: 225px;
+    padding: clamp(24px, 4vw, 54px);
+    border: 1px solid #A88A61;
+    border-radius: 11px;
+    background: radial-gradient(circle at 85% 20%, #D7BD9075, transparent 38%), linear-gradient(130deg, #F8EED7, #E9D7B3);
+    box-shadow: 5px 7px 17px #4A392E18, inset 0 0 0 5px #FFF9E850;
+    margin-bottom: 10px;
+}
+.worlds-hero:after { content: '✧'; position: absolute; right: 6%; bottom: -100px; color: #A85B3220; font: 330px Georgia, serif; pointer-events: none; }
+.worlds-hero > * { position: relative; z-index: 1; }
+.worlds-hero .eyebrow { color: #A85B32; letter-spacing: 2px; }
+.worlds-hero h2 { margin: 15px 0 12px; font: clamp(30px, 4vw, 51px)/1.1 Georgia, serif; max-width: 650px; }
+.worlds-hero p { color: #76634E; line-height: 1.65; max-width: 600px; }
+.worlds-list-heading { display: flex; justify-content: space-between; align-items: end; gap: 16px; margin: 28px 0 15px; }
+.worlds-list-heading h3 { margin: 5px 0 0; font: 26px/1.2 Georgia, serif; }
+.worlds-list-heading .eyebrow { color: #78836B; }
+.world-sage-button { background: #78836B; border-color: #68755B; color: #FFF9E8; box-shadow: 0 3px 7px #4A392E20; }
+.world-sage-button:hover:not(:disabled) { background: #667359; color: #FFF9E8; box-shadow: 0 5px 11px #4A392E2B; }
+.worlds-grid { display: grid; gap: 12px; margin: 32px 0 24px; }
+.worlds-list-heading + .worlds-grid { margin-top: 0; }
+.world-row, .worlds-empty, .world-entry {
+    border: 1px solid #B89D7370;
+    border-radius: 9px;
+    background: #FBF3E2;
+    box-shadow: 4px 6px 12px #4A392E12;
+}
+.world-row { display: flex; align-items: center; gap: 18px; padding: 17px 20px; transition: border-color .2s, box-shadow .2s; }
+.world-row:hover { box-shadow: 5px 9px 16px #4A392E1C; }
+.world-row.selected { border-color: #78836B; }
+.world-row-emblem { display: grid; place-items: center; flex: 0 0 46px; height: 46px; border-radius: 8px; color: #78836B; background: #78836B21; }
+.world-row-emblem svg { width: 26px; height: 26px; }
+.world-row-copy { flex: 1; min-width: 0; }
+.world-row-copy .eyebrow { color: #A85B32; font-size: 10px; }
+.world-row h3, .worlds-empty h3, .world-entry h3 { margin: 6px 0; font: 24px/1.2 Georgia, serif; }
+.world-row p, .worlds-empty p { margin: 0; color: #806E58; font-size: 12px; }
+.world-row p strong { color: #4A392E; font-weight: 600; }
+.world-row-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.worlds-empty { padding: 40px 24px; text-align: center; }
+.worlds-empty-icon { display: grid; place-items: center; width: 64px; height: 64px; margin: 0 auto 15px; border-radius: 50%; background: #78836B21; color: #78836B; }
+.worlds-empty-icon svg { width: 37px; height: 37px; }
+.worlds-empty p { margin: 0 auto; max-width: 380px; line-height: 1.6; }
+.worlds-empty button { margin-top: 13px; }
+.world-entry { padding: clamp(22px, 3vw, 36px); scroll-margin-top: 22px; }
+.world-entry-header { display: flex; justify-content: space-between; align-items: start; gap: 16px; border-bottom: 1px solid #D7BD90; }
+.world-entry pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.8 Georgia, serif; max-width: 75ch; }
+#world-dialog { width: min(740px, calc(100vw - 30px)); }
+.world-dialog-body { padding: clamp(20px, 3vw, 30px); }
+.world-dialog-body .dialog-top h2 { margin-bottom: 8px; }
+.world-dialog-body .dialog-top .icon-button { border: 1px solid #BDA179; border-radius: 5px; margin: -4px -4px 0 0; color: #4A392E; }
+.world-dialog-intro { margin: 0 0 20px; color: #806E58; font-size: 13px; line-height: 1.6; }
+.world-feature { overflow: hidden; border: 1px solid #BDA179; border-radius: 9px; background: #E8D4AE; box-shadow: 0 5px 12px #4A392E1C; }
+.world-feature img { display: block; width: 100%; height: auto; }
+.world-feature-content { padding: 17px 19px 20px; }
+.world-feature-title { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.world-feature-title h3 { margin: 0; font: 27px/1.2 Georgia, serif; }
+.world-feature-title span { color: #59684E; font-size: 11px; font-weight: 600; }
+.world-feature-content p { margin: 6px 0 16px; color: #725C46; font-size: 12px; }
+.world-feature-content .world-sage-button { width: 100%; }
+.world-feature-update { width: 100%; margin-top: 8px; }
+.world-library-bottom { margin-top: 22px; }
+.world-library-bottom h3 { margin: 5px 0; font: 21px Georgia, serif; }
+.world-library-bottom p { margin: 0 0 13px; color: #806E58; font-size: 12px; }
+.world-library-bottom .eyebrow { color: #A85B32; }
+.world-add-choice { width: 100%; color: #A85B32; font-weight: 600; }
+.world-add-choice svg:last-child { margin-left: auto; }
+.world-source-list { display: grid; gap: 10px; }
+.world-source-option { display: flex; align-items: center; gap: 13px; width: 100%; padding: 17px; border: 1px solid #D7BD90; border-radius: 7px; background: #F9EFDA; text-align: left; transition: background .2s, border-color .2s, transform .2s; }
+.world-source-option:hover { background: #FFF8E8; border-color: #A85B32; transform: translateY(-1px); }
+.world-source-option > span:nth-child(2) { flex: 1; }
+.world-source-option strong, .world-source-option small { display: block; }
+.world-source-option small { margin-top: 4px; color: #806E58; font-size: 11px; }
+.world-source-option > svg { width: 17px; height: 17px; }
+.world-source-icon { display: grid; place-items: center; width: 35px; height: 35px; color: #A85B32; background: #A85B3218; border-radius: 6px; }
+.world-source-icon svg { width: 20px; height: 20px; }
+.world-back-actions { display: flex; justify-content: flex-end; margin-top: 19px; padding-top: 16px; border-top: 1px solid #D7BD90; }
+.world-install-form { display: grid; gap: 9px; }
+.world-install-form label { margin-top: 8px; font-size: 12px; font-weight: 600; }
+.world-install-form label small { color: #806E58; font-weight: 400; }
+.world-install-form input, .world-install-form select { min-width: 0; padding: 11px 12px; border: 1px solid #B89D7370; border-radius: 5px; background: #FFF9EB; }
+.world-install-form input[type="file"] { max-width: 100%; }
+.world-install-form button { margin-top: 12px; justify-self: end; }
+.world-version-list { display: grid; gap: 9px; margin-top: 11px; max-height: 300px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #B79D73 transparent; }
+.world-version-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; padding: 13px; border: 1px solid #D7BD90; border-radius: 6px; background: #FFF9EB; text-align: left; }
+.world-version-row strong { display: block; font-size: 13px; }
+.world-version-row small { display: block; margin-top: 5px; font-size: 11px; color: #806E58; }
+.world-version-row > div:last-child { display: flex; align-items: center; gap: 8px; }
+.world-active-label { color: #536047; font-size: 11px; }
+.world-dialog-body .dialog-actions .danger { margin-right: auto; }
+@media (max-width: 850px) { .world-row { align-items: flex-start; flex-wrap: wrap; } .world-row-actions { width: 100%; justify-content: flex-start; } }
+@media (max-width: 700px) { .worlds-list-heading { align-items: flex-start; flex-wrap: wrap; } .world-version-row { align-items: flex-start; flex-direction: column; } .world-feature-title { align-items: flex-start; flex-direction: column; } }

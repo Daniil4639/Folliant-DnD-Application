@@ -137,7 +137,7 @@ class MCPIntegration(unittest.IsolatedAsyncioTestCase):
                     result = await client.call_tool("tasks_list")
                 self.assertTrue(result.is_error)
                 self.assertNotIn("SECRET", str(result))
-                self.assertEqual(engine.pool.checkedout(), 0)
+                await self.assert_connections_returned(engine)
                 self.assertEqual((await client.call_tool("tasks_list")).structured_content["tasks"], [])
 
     async def test_concurrent_tools_use_independent_sessions(self):

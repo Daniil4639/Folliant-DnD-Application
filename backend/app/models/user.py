@@ -2,6 +2,7 @@ from sqlalchemy import Column, Integer, String, CheckConstraint
 from backend.app.db.base import Base
 from backend.app.db.types import UTCDateTime
 from backend.app.utils.time import utc_now
+from backend.app.config import settings
 
 
 class User(Base):
@@ -46,6 +47,8 @@ class User(Base):
         nullable=False,
         default="ru-RU"
     )
+
+    world_storage_path = Column(String(2048), nullable=True, default=lambda: str(settings.worlds_path))
 
     created_at = Column(
         UTCDateTime(),

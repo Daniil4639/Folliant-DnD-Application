@@ -1,5 +1,6 @@
 *.env
 *.db
+/worlds/
 frontend/backups/*
 __pycache__/
 *.py[cod]

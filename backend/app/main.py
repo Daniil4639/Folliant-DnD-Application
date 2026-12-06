@@ -32,6 +32,8 @@ from backend.app.mcp_adapter.server import create_mcp
 from backend.app.mcp_adapter.security import LocalOnlyMCP
 from backend.app.mcp_client.manager import MCPClientManager
 from backend.app.mcp_client.executor import ToolExecutor
+from backend.app.api.worlds_router import worlds_router
+from backend.app.services.worlds import WorldService
 
 
 def migrate():
@@ -83,6 +85,9 @@ async def lifespan(app):
                 manager.register(record.connection_config())
 
             app.state.mcp_catalog = catalog
+            app.state.worlds = WorldService(database.async_session_fabric)
+            await app.state.worlds.initialize_storage()
+            await app.state.worlds.reconcile_storage()
             llm = LLMProviderService(database.async_session_fabric)
             app.state.llm_providers = llm
             chat = ChatService(database.async_session_fabric)
@@ -153,6 +158,7 @@ def create_app():
     app.include_router(mcp_servers_router)
     app.include_router(llm_router)
     app.include_router(chat_router)
+    app.include_router(worlds_router)
     app.include_router(frontend_router)
 
     for directory in ("styles", "scripts", "resources"):

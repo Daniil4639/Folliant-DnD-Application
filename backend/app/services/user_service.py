@@ -2,6 +2,7 @@ from backend.app.models.user import User
 from backend.app.dto.user import UserCreate, UserPatch
 from backend.app.db.session import write_transaction
 from backend.app.utils.time import utc_now
+from backend.app.config import settings
 
 
 class UserNotFound(Exception):
@@ -49,7 +50,7 @@ async def create_user(data: UserCreate, session):
         if await find_user(session) is not None:
             raise UserExists("Профиль уже существует")
 
-        user = User(id=1, **data.model_dump())
+        user = User(id=1, world_storage_path=str(settings.worlds_path), **data.model_dump())
         session.add(user)
         await session.flush()
 

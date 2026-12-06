@@ -9,6 +9,8 @@ from backend.app.services.errors import CalendarNotFound, CalendarConflict, Inva
 from backend.app.config import character_helper_logger
 from backend.app.services.mcp_servers import MCPServerNotFound, MCPServerConflict, InternalMCPServer
 from backend.app.mcp_client.models import RuntimeFailure
+from backend.app.services.world_package import InvalidWorldPackage
+from backend.app.services.worlds import WorldNotFound, WorldConflict
 
 
 async def task_error(_, exc):
@@ -55,6 +57,12 @@ async def safe_validation(request, exc):
 
 
 def register_error_handlers(app):
+    async def world_error(_, exc):
+        status = 404 if isinstance(exc, WorldNotFound) else 409 if isinstance(exc, WorldConflict) else 422
+        return JSONResponse(status_code=status, content={"detail": str(exc)})
+
+    for error in (InvalidWorldPackage, WorldNotFound, WorldConflict):
+        app.add_exception_handler(error, world_error)
     app.add_exception_handler(ProviderError, llm_error)
     app.add_exception_handler(RequestValidationError, safe_validation)
     for error in (MCPServerNotFound, MCPServerConflict, InternalMCPServer):

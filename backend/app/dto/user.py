@@ -49,5 +49,6 @@ class UserResponse(UserCreate):
 
     model_config = ConfigDict(from_attributes=True)
     id: int
+    world_storage_path: str | None = None
     created_at: datetime
     updated_at: datetime

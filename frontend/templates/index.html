@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="../styles/settings.css">
     <link rel="stylesheet" href="../styles/chat.css">
     <link rel="stylesheet" href="../styles/agent.css">
+    <link rel="stylesheet" href="../styles/worlds.css">
     <script defer src="../scripts/shared/timezone.js"></script>
     <script defer src="../scripts/shared/profile.js"></script>
     <script defer src="../scripts/calendar/calendar-core.js"></script>
@@ -26,6 +27,8 @@
     <script defer src="../scripts/settings/mcp-settings.js"></script>
     <script defer src="../scripts/settings/llm-api.js"></script>
     <script defer src="../scripts/settings/llm-settings.js"></script>
+    <script defer src="../scripts/settings/world-storage.js"></script>
+    <script defer src="../scripts/worlds/worlds.js"></script>
     <script defer src="../scripts/app.js"></script>
     <script defer src="../scripts/chat/chat.js"></script>
 </head>
@@ -37,8 +40,13 @@
             <img src="../resources/Icon.png" style="width: 45px; height: 45px; object-fit: contain">
             <span class="nav-copy"><b class="brand-name">Folliant</b><small>Личный дневник</small></span>
         </a>
+        <div class="mode-switch" aria-label="Рабочее пространство">
+            <button type="button" id="mode-personal" aria-pressed="true">Личное</button>
+            <button type="button" id="mode-dnd" aria-pressed="false">ДнД</button>
+        </div>
         <div class="nav-divider"><span>ВАШЕ ПРОСТРАНСТВО</span></div>
         <nav>
+            <button class="nav-link world-nav" data-page="worlds" title="Миры"><span data-icon="globe"></span><span class="nav-copy">Миры</span><i class="active-mark"></i></button>
             <button class="nav-link" data-page="chat" title="Чат"><span data-icon="chat"></span><span class="nav-copy">Чат</span><i
                     class="active-mark"></i></button>
             <button class="nav-link active" data-page="schedule" aria-current="page" title="Расписание">
@@ -183,6 +191,15 @@
                 </div>
             </div>
         </section>
+        <section class="worlds-page" id="worlds-page" hidden aria-label="Миры">
+            <div class="worlds-hero"><span class="eyebrow">МИРЫ FOLLIANT</span><h2>Истории, в которые можно войти</h2>
+                <p>Подключайте миры из GitHub или загружайте собственные архивы. Каждая версия остаётся рядом с вами и доступна без сети.</p>
+            </div>
+            <p id="worlds-error" class="form-error" role="alert" hidden></p>
+            <div class="worlds-list-heading" id="worlds-list-heading" hidden><div><span class="eyebrow">ВАША КОЛЛЕКЦИЯ</span><h3>Установленные миры</h3></div><button class="button primary" id="world-library-open"><span data-icon="plus"></span>Добавить мир</button></div>
+            <div class="worlds-grid" id="worlds-grid" aria-live="polite"></div>
+            <article class="world-entry" id="world-entry" hidden><div class="world-entry-header"><div><span class="eyebrow">СТРАНИЦА МИРА</span><h3 id="world-entry-title"></h3></div><button class="button" id="world-versions-open">Версии</button></div><pre id="world-entry-content"></pre></article>
+        </section>
         <section class="settings-page" id="settings-page" hidden aria-label="Настройки">
             <nav class="settings-shortcuts" aria-label="Разделы настроек">
                 <button type="button" data-section="settings-profile" aria-current="location"><span>01</span>Профиль
@@ -190,8 +207,9 @@
                 <button type="button" data-section="settings-rhythm"><span>02</span>Ритм</button>
                 <button type="button" data-section="settings-plugins"><span>03</span>Плагины</button>
                 <button type="button" data-section="settings-llm"><span>04</span>Модели</button>
+                <button type="button" data-section="settings-world-storage"><span>05</span>Миры</button>
             </nav>
-            <article class="settings-card" id="settings-profile" tabindex="-1" aria-labelledby="profile-heading"><h2
+            <article class="settings-card" id="settings-profile" tabindex="-1" aria-labelledby="profile-heading"><span class="setting-emblem" data-icon="user"></span><h2
                     id="profile-heading">Ваш профиль</h2>
                 <form id="profile-form" class="profile-form">
                     <label>Системное имя<input name="username" maxlength="64" required autocomplete="username"
@@ -263,6 +281,17 @@
                 <p class="form-error" id="llm-error" role="alert" hidden></p>
                 <div id="llm-list" aria-busy="false"></div>
             </article>
+            <article class="settings-card" id="settings-world-storage" tabindex="-1" aria-labelledby="world-storage-heading">
+                <span class="setting-emblem" data-icon="globe"></span>
+                <h2 id="world-storage-heading">Хранилище миров</h2>
+                <p>Установленные версии и вложения хранятся на вашем устройстве. Документы мира остаются в базе приложения.</p>
+                <form id="world-storage-form" class="profile-form world-storage-form">
+                    <label>Каталог хранения<input id="world-storage-path" name="path" required spellcheck="false" autocomplete="off"><small>Укажите абсолютный путь на устройстве, где запущен Folliant.</small></label>
+                    <p id="world-storage-size" class="world-storage-size" role="status">Загружаем размер содержимого…</p>
+                    <p id="world-storage-message" class="profile-message" role="status"></p>
+                    <button class="button primary" type="submit">Переместить файлы</button>
+                </form>
+            </article>
         </section>
     </main>
 
@@ -322,6 +351,7 @@
 <dialog id="llm-dialog" aria-labelledby="llm-dialog-title">
     <div id="llm-dialog-content"></div>
 </dialog>
+<dialog id="world-dialog" aria-label="Библиотека миров"><div id="world-dialog-content"></div></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body>
 </html>

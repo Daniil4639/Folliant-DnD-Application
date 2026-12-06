@@ -1,7 +1,7 @@
 (() => {
     const paths = {
         chat: '<path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 3-2Z"/><path d="M7 9h10M7 13h6"/>',
-        user: '<circle cx="12" cy="8" r="4" fill="currentColor" stroke="none"/><path d="M4 21v-2a8 8 0 0 1 16 0v2Z" fill="currentColor" stroke="none"/>',
+        user: '<circle cx="12" cy="8" r="4" fill="none" stroke="currentColor"/><path d="M4 21v-2a8 6 0 0 1 16 0v2Z" fill="none" stroke="currentColor"/>',
         calendar: '<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4m8-4v4M4 11h16m-11 4h2m3 0h2m-7 3h2"/>',
         list: '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',
         check: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8 12 3 3 5-6"/>',
@@ -21,6 +21,9 @@
         mouse: '<rect x="7" y="2" width="10" height="20" rx="5"/><path d="M12 6v4"/>',
         leaf: '<path d="M20 3C8 1 1 10 6 17s16 0 14-14Z"/><path d="M3 21 16 8m-5 5v-4m0 4h5"/>',
         book: '<path d="M12 5C8 2 4 3 3 4v16c4-2 6-1 9 1m0-16c4-3 8-2 9-1v16c-4-2-6-1-9 1V5"/>',
+        globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c-3 3-4 6-4 9s1 6 4 9m0-18c3 3 4 6 4 9s-1 6-4 9"/>',
+        'git-branch': '<circle cx="6" cy="4" r="2"/><circle cx="6" cy="20" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 6v12m12-9a9 9 0 0 1-9 9H8"/>',
+        archive: '<path d="M4 3h16v5H4zM5 8v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4"/>',
         flag: '<path d="M5 21V3m0 1c5-4 9 4 15 0v10c-6 4-10-4-15 0"/>',
         spark: '<path d="m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5Z"/>',
         alert: '<path d="M10 4a2 2 0 0 1 4 0l8 14a2 2 0 0 1-2 3H4a2 2 0 0 1-2-3Z"/><path d="M12 9v4m0 4h.01"/>',

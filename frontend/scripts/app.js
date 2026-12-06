@@ -142,42 +142,51 @@
         });
     }
     document.querySelectorAll('[data-page]').forEach(b => b.onclick = () => showPage(b.dataset.page));
+    $('#mode-personal').onclick = () => showPage('chat');
+    $('#mode-dnd').onclick = () => showPage('worlds');
     $('.brand').onclick = e => {
         e.preventDefault();
         showPage('chat');
     };
 
     function showPage(page) {
-        if (!['schedule', 'events', 'tasks', 'settings', 'chat'].includes(page)) page = 'chat';
+        if (!['schedule', 'events', 'tasks', 'settings', 'chat', 'worlds'].includes(page)) page = 'chat';
         storage.set('currentPage', page);
+        const dnd = page === 'worlds';
+        storage.set('currentMode', dnd ? 'dnd' : 'personal');
+        document.body.classList.toggle('dnd-mode', dnd);
+        $('#mode-personal').setAttribute('aria-pressed', String(!dnd));
+        $('#mode-dnd').setAttribute('aria-pressed', String(dnd));
         state.page = page;
         $('#workspace').classList.toggle('chat-workspace', page === 'chat');
-        $('.page-heading').hidden = page === 'chat';
+        $('.page-heading').hidden = page === 'chat' || page === 'worlds';
         state.listGeneration++;
         document.querySelectorAll('[data-page]').forEach(b => {
             const active = b.dataset.page === page;
             b.classList.toggle('active', active);
             if (active) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
         });
-        for (const name of ['schedule', 'events', 'settings', 'tasks', 'chat']) $('#' + name + '-page').hidden = name !== page;
+        for (const name of ['schedule', 'events', 'settings', 'tasks', 'chat', 'worlds']) $('#' + name + '-page').hidden = name !== page;
         const titles = {
             schedule: 'Расписание',
             events: 'Все события',
             settings: 'Настройки',
             tasks: 'Задачи',
-            chat: 'Чат'
+            chat: 'Чат',
+            worlds: 'Миры'
         };
         const subtitles = {
             chat: 'Разговоры, к которым хочется вернуться.',
             schedule: 'Место для планов, встреч и маленьких радостей.',
             events: 'Всё, что вы доверили своему дневнику.',
             settings: 'Пусть дневник подстраивается под вас.',
-            tasks: 'От первой идеи до завершённого дела.'
+            tasks: 'От первой идеи до завершённого дела.',
+            worlds: 'Архивы для ваших приключений.'
         };
         $('#page-title').innerHTML = E(titles[page]);
         $('#page-subtitle').textContent = subtitles[page];
         document.title = titles[page] + ' · Folliant';
-        $('#new-event').hidden = ['settings', 'tasks', 'chat'].includes(page);
+        $('#new-event').hidden = ['settings', 'tasks', 'chat', 'worlds'].includes(page);
         $('#reload-schedule').hidden = page !== 'schedule';
         if (page === 'schedule') {
             renderCalendar();
@@ -186,9 +195,11 @@
         if (page === 'events') loadSeries();
         if (page === 'tasks') CompanionTasks.load();
         if (page === 'chat') window.CompanionChat?.load();
+        if (page === 'worlds') window.CompanionWorlds?.load();
         if (page === 'settings') {
             CompanionMCPSettings.load();
             CompanionLLMSettings.load();
+            CompanionWorldStorage.load();
         }
     }
 
